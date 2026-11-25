@@ -27,12 +27,15 @@ de fonctionner).
 
 ## Démarrage local
 
+Prérequis : Node 22+ et pnpm 10 (via Corepack, version épinglée dans `packageManager`).
+
 ```bash
-npm install
+corepack enable
+pnpm install
 cp .env.example .env.local
-npm run hash-password "mon-mot-de-passe"   # génère ADMIN_PASSWORD_HASH + SESSION_SECRET
+pnpm hash-password "mon-mot-de-passe"   # génère ADMIN_PASSWORD_HASH + SESSION_SECRET
 # colle les valeurs dans .env.local
-npm run dev
+pnpm dev
 ```
 
 Ouvrir http://localhost:3000.
@@ -40,25 +43,25 @@ Ouvrir http://localhost:3000.
 > **Piège des fichiers `.env`** : Next.js interprète les `$` (dotenv-expand). Dans
 > `.env` / `.env.local`, le hash bcrypt doit être écrit avec des `$` échappés :
 > `\$2b\$12\$...`. Dans Coolify (ou toute variable d'environnement système), colle
-> la version brute, sans échappement. `npm run hash-password` affiche les deux.
+> la version brute, sans échappement. `pnpm hash-password` affiche les deux.
 
 Les migrations SQL sont appliquées automatiquement au démarrage du serveur
 (`src/instrumentation.ts`). Après une modification du schéma :
 
 ```bash
-npm run db:generate
+pnpm db:generate
 ```
 
 ## Scripts
 
 | Commande | Rôle |
 |---|---|
-| `npm run dev` | Serveur de développement |
-| `npm run build` / `npm start` | Build et serveur de production |
-| `npm run typecheck` | Vérification TypeScript |
-| `npm test` | Tests du moteur de tirage (Vitest) |
-| `npm run db:generate` | Génère une migration Drizzle |
-| `npm run hash-password` | Génère le hash admin + un secret de session |
+| `pnpm dev` | Serveur de développement |
+| `pnpm build` / `pnpm start` | Build et serveur de production |
+| `pnpm typecheck` | Vérification TypeScript |
+| `pnpm test` | Tests du moteur de tirage (Vitest) |
+| `pnpm db:generate` | Génère une migration Drizzle |
+| `pnpm hash-password` | Génère le hash admin + un secret de session |
 
 ## Variables d'environnement
 
