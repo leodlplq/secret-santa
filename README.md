@@ -6,6 +6,7 @@ doit offrir un cadeau.
 
 - Next.js 15 (App Router) + TypeScript
 - Tailwind CSS + composants shadcn/ui (thème Noël, clair uniquement)
+- Polices auto-hébergées : Geist et Fraunces (fichiers et licences OFL dans `src/app/fonts`)
 - SQLite (aucun service externe) + Drizzle ORM
 - Déploiement prévu sur une instance Coolify self-hosted
 

@@ -1,20 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist } from "next/font/google";
+import localFont from "next/font/local";
 
 import { Toaster } from "@/components/ui/sonner";
 
 import "./globals.css";
 
-const geist = Geist({
-  subsets: ["latin"],
+const geist = localFont({
+  src: "./fonts/geist-latin.woff2",
   variable: "--font-geist",
   display: "swap",
+  weight: "100 900",
+  style: "normal",
 });
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
+const fraunces = localFont({
+  src: "./fonts/fraunces-latin.woff2",
   variable: "--font-fraunces",
   display: "swap",
+  weight: "100 900",
+  style: "normal",
 });
 
 export const metadata: Metadata = {
@@ -41,10 +45,8 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr">
-      <body
-        className={`${geist.variable} ${fraunces.variable} antialiased`}
-      >
+    <html lang="fr" className={`${geist.variable} ${fraunces.variable}`}>
+      <body className="antialiased">
         {children}
         <Toaster />
       </body>

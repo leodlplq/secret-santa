@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { Gift } from "lucide-react";
 
-import { RevealCard } from "@/components/reveal-card";
+import { Reveal } from "@/components/reveal";
 import { db } from "@/lib/db";
 import { participant, santa } from "@/lib/db/schema";
 import { formatEventDate } from "@/lib/utils";
@@ -73,15 +73,12 @@ export default async function RevealPage({ params }: PageProps) {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-5 py-12">
-      <RevealCard
+      <Reveal
         santaName={row.santaName}
         eventDate={formatEventDate(row.eventDate)}
         rules={row.rules}
         assigneeName={assignee.name}
       />
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        Ce lien est personnel, garde-le pour toi.
-      </p>
     </main>
   );
 }
