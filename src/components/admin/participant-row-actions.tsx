@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -31,25 +31,96 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  removeParticipantAction,
-  renameParticipantAction,
+  removeParticipant,
+  renameParticipant,
 } from "@/lib/actions/participant";
+import { errorMessage } from "@/lib/errors";
 
 type ParticipantRowActionsProps = {
   santaId: string;
-  participantId: string;
-  name: string;
+  participant: { id: string; name: string };
   locked: boolean;
+  onRenamed: (name: string) => void;
+  onRemoved: () => void;
 };
 
 export function ParticipantRowActions({
   santaId,
-  participantId,
-  name,
+  participant,
   locked,
+  onRenamed,
+  onRemoved,
 }: ParticipantRowActionsProps) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [name, setName] = useState(participant.name);
+  const [error, setError] = useState<string | null>(null);
+  const [renamePending, startRename] = useTransition();
+  const [deletePending, startDelete] = useTransition();
+
+  function handleRename(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const value = name.trim();
+
+    if (renamePending) {
+      return;
+    }
+
+    if (!value) {
+      setError(errorMessage("participant-requis"));
+      return;
+    }
+
+    setError(null);
+
+    startRename(async () => {
+      const result = await renameParticipant({
+        santaId,
+        participantId: participant.id,
+        name: value,
+      });
+
+      if (result.ok) {
+        onRenamed(result.name ?? value);
+        setRenameOpen(false);
+        toast.success("Participant renommé.");
+      } else {
+        setError(errorMessage(result.error));
+      }
+    });
+  }
+
+  function handleDelete(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (deletePending) {
+      return;
+    }
+
+    startDelete(async () => {
+      const result = await removeParticipant({
+        santaId,
+        participantId: participant.id,
+      });
+
+      if (result.ok) {
+        onRemoved();
+        setDeleteOpen(false);
+        toast.success(`${participant.name} a été retiré.`);
+      } else {
+        setError(errorMessage(result.error));
+        setDeleteOpen(false);
+        toast.error(errorMessage(result.error) ?? "Suppression impossible.");
+      }
+    });
+  }
+
+  function openRename() {
+    setName(participant.name);
+    setError(null);
+    setRenameOpen(true);
+  }
 
   return (
     <div className="flex justify-end">
@@ -58,13 +129,13 @@ export function ParticipantRowActions({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Actions pour ${name}`}
+            aria-label={`Actions pour ${participant.name}`}
           >
             <MoreHorizontal aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
+          <DropdownMenuItem onSelect={openRename}>
             <Pencil aria-hidden />
             Renommer
           </DropdownMenuItem>
@@ -86,22 +157,28 @@ export function ParticipantRowActions({
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Renommer {name}</DialogTitle>
+            <DialogTitle>Renommer {participant.name}</DialogTitle>
           </DialogHeader>
 
-          <form action={renameParticipantAction} className="flex flex-col gap-4">
-            <input type="hidden" name="santaId" value={santaId} />
-            <input type="hidden" name="participantId" value={participantId} />
-
+          <form onSubmit={handleRename} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor={`name-${participantId}`}>Prénom</Label>
+              <Label htmlFor={`name-${participant.id}`}>Prénom</Label>
               <Input
-                id={`name-${participantId}`}
+                id={`name-${participant.id}`}
                 name="name"
-                defaultValue={name}
-                required
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (error) setError(null);
+                }}
                 maxLength={80}
+                aria-invalid={error ? true : undefined}
               />
+              {error ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
             </div>
 
             <DialogFooter>
@@ -109,10 +186,16 @@ export function ParticipantRowActions({
                 type="button"
                 variant="outline"
                 onClick={() => setRenameOpen(false)}
+                disabled={renamePending}
               >
                 Annuler
               </Button>
-              <Button type="submit">Enregistrer</Button>
+              <Button type="submit" disabled={renamePending}>
+                {renamePending ? (
+                  <Loader2 className="animate-spin" aria-hidden />
+                ) : null}
+                Enregistrer
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -121,27 +204,28 @@ export function ParticipantRowActions({
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer {name} ?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Supprimer {participant.name} ?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               Cette personne sera retirée du tirage. Tu pourras toujours
               l&apos;ajouter à nouveau avant de valider.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <form action={removeParticipantAction}>
-              <input type="hidden" name="santaId" value={santaId} />
-              <input type="hidden" name="participantId" value={participantId} />
-              <AlertDialogAction
-                type="submit"
-                variant="destructive"
-                className="w-full sm:w-auto"
-              >
+          <form onSubmit={handleDelete}>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deletePending}>
+                Annuler
+              </AlertDialogCancel>
+              <Button type="submit" variant="destructive" disabled={deletePending}>
+                {deletePending ? (
+                  <Loader2 className="animate-spin" aria-hidden />
+                ) : null}
                 Supprimer
-              </AlertDialogAction>
-            </form>
-          </AlertDialogFooter>
+              </Button>
+            </AlertDialogFooter>
+          </form>
         </AlertDialogContent>
       </AlertDialog>
     </div>

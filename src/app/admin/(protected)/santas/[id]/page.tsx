@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Link2, Lock, Users } from "lucide-react";
+import { ArrowLeft, Link2, Lock } from "lucide-react";
 
-import { AddParticipantForm } from "@/components/admin/add-participant-form";
 import { DeleteSantaButton } from "@/components/admin/delete-santa-button";
 import { FlashMessage } from "@/components/admin/flash-message";
-import { LockButton } from "@/components/admin/lock-button";
-import { ParticipantRowActions } from "@/components/admin/participant-row-actions";
+import { ParticipantsPanel } from "@/components/admin/participants-panel";
 import { SantaForm } from "@/components/admin/santa-form";
 import { UnlockButton } from "@/components/admin/unlock-button";
 import { Badge } from "@/components/ui/badge";
@@ -19,14 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { updateSantaAction } from "@/lib/actions/santa";
 import { getSanta, listParticipants } from "@/lib/queries";
 import { formatEventDate } from "@/lib/utils";
@@ -88,80 +78,31 @@ export default async function SantaDetailPage({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {locked ? (
-              <>
-                <Button asChild variant="festive">
-                  <Link href={`/admin/santas/${id}/liens`}>
-                    <Link2 aria-hidden />
-                    Voir les liens
-                  </Link>
-                </Button>
-                <UnlockButton santaId={id} />
-              </>
-            ) : (
-              <LockButton santaId={id} participantCount={participants.length} />
-            )}
-          </div>
+          {locked ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="festive">
+                <Link href={`/admin/santas/${id}/liens`}>
+                  <Link2 aria-hidden />
+                  Voir les liens
+                </Link>
+              </Button>
+              <UnlockButton santaId={id} />
+            </div>
+          ) : null}
         </div>
       </div>
 
       <FlashMessage erreur={erreur} ok={ok} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="size-4 text-secondary" aria-hidden />
-              Participants ({participants.length})
-            </CardTitle>
-            <CardDescription>
-              {locked
-                ? "Le tirage est verrouillé : la liste ne peut plus être modifiée."
-                : "Ajoute chaque personne qui participe au tirage."}
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="flex flex-col gap-4 pb-6">
-            <AddParticipantForm santaId={id} disabled={locked} />
-
-            {participants.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-                Aucun participant pour l&apos;instant.
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Prénom</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {participants.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>
-                        <ParticipantRowActions
-                          santaId={id}
-                          participantId={item.id}
-                          name={item.name}
-                          locked={locked}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-
-            {!locked && participants.length === 1 ? (
-              <p className="text-xs text-muted-foreground">
-                Ajoute au moins une deuxième personne pour lancer le tirage.
-              </p>
-            ) : null}
-          </CardContent>
-        </Card>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <ParticipantsPanel
+          santaId={id}
+          locked={locked}
+          initialParticipants={participants.map((item) => ({
+            id: item.id,
+            name: item.name,
+          }))}
+        />
 
         <Card>
           <CardHeader>

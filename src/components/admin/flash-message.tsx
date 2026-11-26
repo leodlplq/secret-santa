@@ -6,9 +6,6 @@ const SUCCESS_MESSAGES: Record<string, string> = {
   cree: "Secret Santa créé.",
   enregistre: "Modifications enregistrées.",
   supprime: "Secret Santa supprimé.",
-  "participant-ajoute": "Participant ajouté.",
-  "participant-supprime": "Participant supprimé.",
-  "participant-renomme": "Participant renommé.",
   "tirage-effectue": "Tirage effectué ! Les liens de chaque participant sont prêts.",
   deverrouille:
     "Secret Santa déverrouillé : les affectations ont été effacées.",

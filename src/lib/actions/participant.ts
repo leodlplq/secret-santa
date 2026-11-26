@@ -13,6 +13,16 @@ import {
   normalizeName,
 } from "@/lib/tokens";
 
+export type AddParticipantResult =
+  | { ok: true; participant: { id: string; name: string } }
+  | { ok: false; error: string };
+
+export type ParticipantActionResult =
+  | { ok: true; name?: string }
+  | { ok: false; error: string };
+
+const MAX_NAME_LENGTH = 80;
+
 function isUniqueViolation(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -30,28 +40,50 @@ function getSantaStatus(santaId: string) {
     .get();
 }
 
-export async function addParticipantAction(formData: FormData): Promise<void> {
+function participantExists(santaId: string, participantId: string): boolean {
+  return Boolean(
+    db
+      .select({ id: participant.id })
+      .from(participant)
+      .where(
+        and(
+          eq(participant.id, participantId),
+          eq(participant.santaId, santaId),
+        ),
+      )
+      .get(),
+  );
+}
+
+export async function addParticipant(input: {
+  santaId: string;
+  name: string;
+}): Promise<AddParticipantResult> {
   await requireAdmin();
 
-  const santaId = String(formData.get("santaId") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
+  const santaId = (input.santaId ?? "").trim();
+  const name = (input.name ?? "").trim();
 
   if (!santaId) {
-    redirect("/admin?erreur=lien-invalide");
+    return { ok: false, error: "lien-invalide" };
   }
 
   if (!name) {
-    redirect(`/admin/santas/${santaId}?erreur=participant-requis`);
+    return { ok: false, error: "participant-requis" };
+  }
+
+  if (name.length > MAX_NAME_LENGTH) {
+    return { ok: false, error: "nom-trop-long" };
   }
 
   const target = getSantaStatus(santaId);
 
   if (!target) {
-    redirect("/admin?erreur=santa-introuvable");
+    return { ok: false, error: "santa-introuvable" };
   }
 
   if (target.status === "locked") {
-    redirect(`/admin/santas/${santaId}?erreur=verrouille`);
+    return { ok: false, error: "verrouille" };
   }
 
   const existingCount = db
@@ -60,10 +92,12 @@ export async function addParticipantAction(formData: FormData): Promise<void> {
     .where(eq(participant.santaId, santaId))
     .get();
 
+  const id = generateId();
+
   try {
     db.insert(participant)
       .values({
-        id: generateId(),
+        id,
         santaId,
         name,
         nameKey: normalizeName(name),
@@ -73,35 +107,42 @@ export async function addParticipantAction(formData: FormData): Promise<void> {
       .run();
   } catch (error) {
     if (isUniqueViolation(error)) {
-      redirect(`/admin/santas/${santaId}?erreur=participant-doublon`);
+      return { ok: false, error: "participant-doublon" };
     }
     throw error;
   }
 
+  revalidatePath("/admin");
   revalidatePath(`/admin/santas/${santaId}`);
-  redirect(`/admin/santas/${santaId}?ok=participant-ajoute`);
+
+  return { ok: true, participant: { id, name } };
 }
 
-export async function removeParticipantAction(
-  formData: FormData,
-): Promise<void> {
+export async function removeParticipant(input: {
+  santaId: string;
+  participantId: string;
+}): Promise<ParticipantActionResult> {
   await requireAdmin();
 
-  const santaId = String(formData.get("santaId") ?? "");
-  const participantId = String(formData.get("participantId") ?? "");
+  const santaId = (input.santaId ?? "").trim();
+  const participantId = (input.participantId ?? "").trim();
 
   if (!santaId || !participantId) {
-    redirect("/admin?erreur=lien-invalide");
+    return { ok: false, error: "lien-invalide" };
   }
 
   const target = getSantaStatus(santaId);
 
   if (!target) {
-    redirect("/admin?erreur=santa-introuvable");
+    return { ok: false, error: "santa-introuvable" };
   }
 
   if (target.status === "locked") {
-    redirect(`/admin/santas/${santaId}?erreur=verrouille`);
+    return { ok: false, error: "verrouille" };
+  }
+
+  if (!participantExists(santaId, participantId)) {
+    return { ok: false, error: "participant-introuvable" };
   }
 
   db.delete(participant)
@@ -113,25 +154,37 @@ export async function removeParticipantAction(
     )
     .run();
 
+  revalidatePath("/admin");
   revalidatePath(`/admin/santas/${santaId}`);
-  redirect(`/admin/santas/${santaId}?ok=participant-supprime`);
+
+  return { ok: true };
 }
 
-export async function renameParticipantAction(
-  formData: FormData,
-): Promise<void> {
+export async function renameParticipant(input: {
+  santaId: string;
+  participantId: string;
+  name: string;
+}): Promise<ParticipantActionResult> {
   await requireAdmin();
 
-  const santaId = String(formData.get("santaId") ?? "");
-  const participantId = String(formData.get("participantId") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
+  const santaId = (input.santaId ?? "").trim();
+  const participantId = (input.participantId ?? "").trim();
+  const name = (input.name ?? "").trim();
 
   if (!santaId || !participantId) {
-    redirect("/admin?erreur=lien-invalide");
+    return { ok: false, error: "lien-invalide" };
   }
 
   if (!name) {
-    redirect(`/admin/santas/${santaId}?erreur=participant-requis`);
+    return { ok: false, error: "participant-requis" };
+  }
+
+  if (name.length > MAX_NAME_LENGTH) {
+    return { ok: false, error: "nom-trop-long" };
+  }
+
+  if (!participantExists(santaId, participantId)) {
+    return { ok: false, error: "participant-introuvable" };
   }
 
   try {
@@ -146,13 +199,15 @@ export async function renameParticipantAction(
       .run();
   } catch (error) {
     if (isUniqueViolation(error)) {
-      redirect(`/admin/santas/${santaId}?erreur=participant-doublon`);
+      return { ok: false, error: "participant-doublon" };
     }
     throw error;
   }
 
+  revalidatePath("/admin");
   revalidatePath(`/admin/santas/${santaId}`);
-  redirect(`/admin/santas/${santaId}?ok=participant-renomme`);
+
+  return { ok: true, name };
 }
 
 export async function regenerateTokenAction(
@@ -164,7 +219,7 @@ export async function regenerateTokenAction(
   const participantId = String(formData.get("participantId") ?? "");
 
   if (!santaId || !participantId) {
-    redirect("/admin?erreur=lien-invalide");
+    return;
   }
 
   db.update(participant)

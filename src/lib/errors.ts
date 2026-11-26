@@ -17,6 +17,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
     "Le tirage est verrouillé : les participants ne peuvent plus être modifiés.",
   "participant-doublon": "Ce prénom est déjà présent dans ce Secret Santa.",
   "participant-requis": "Le prénom du participant est obligatoire.",
+  "nom-trop-long": "Le prénom est trop long (80 caractères maximum).",
   "participant-introuvable": "Ce participant n'existe pas.",
   "lien-invalide": "L'action demandée est invalide.",
 };
